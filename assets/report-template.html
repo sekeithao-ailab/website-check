@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website Check Report</title>
+<!--
+  Website check report, Upgrade with AI.
+  Fill ONLY the JSON in <script id="report-data"> at the bottom (escape "<" as \u003c). Everything else renders from it.
+  Rules: real findings only, quotes from the page, public sources only, no lift percentages you did not measure.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #FBFBFA; --surface: #FFFFFF; --deep: #EFEFEC; --fg: #0B0B0C; --soft: #33343A; --mute: #646570; --rule: #DEDEDA;
+  --accent: #0B6B48; --accent-tint: #E0EDE7; --good: #0B6B48; --mid: #8A5A00; --bad: #A03A2A; --ink: #0B0B0C; --on-ink: #FBFBFA; --bright: #2FBF86;
+  --font-display: "Bricolage Grotesque", Inter, system-ui, sans-serif; --font-body: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E0F10; --surface: #17191A; --deep: #1E2122; --fg: #F1F1EE; --soft: #C9CAC6; --mute: #9A9B97; --rule: #2E3233;
+  --accent: #2FBF86; --accent-tint: #13392A; --good: #2FBF86; --mid: #F2C66B; --bad: #F0907E; --ink: #000; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E0F10; --surface: #17191A; --deep: #1E2122; --fg: #F1F1EE; --soft: #C9CAC6; --mute: #9A9B97; --rule: #2E3233;
+  --accent: #2FBF86; --accent-tint: #13392A; --good: #2FBF86; --mid: #F2C66B; --bad: #F0907E; --ink: #000; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--font-body); }
+::selection { background: var(--accent); color: #fff; }
+a { color: var(--fg); text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.02em; }
+.top { max-width: 1320px; margin: 0 auto; padding: 24px 16px; display: flex; justify-content: space-between; gap: 16px; align-items: center; border-bottom: 1px solid var(--rule); }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+.brand span { color: var(--accent); }
+.site { color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
+.layout { max-width: 1320px; margin: 0 auto; padding: 32px 16px 80px; display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 40px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+.scores { position: sticky; top: 24px; display: grid; gap: 20px; }
+@media (max-width: 900px) { .scores { position: static; } }
+.total { display: flex; gap: 20px; align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.ring { --p: 50; --c: var(--mid); width: 120px; height: 120px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: radial-gradient(closest-side, var(--bg) 84%, transparent 85%), conic-gradient(var(--c) calc(var(--p) * 1%), var(--deep) 0); }
+.ring b { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring small { display: block; text-align: center; color: var(--mute); font-size: 12px; }
+.total .lbl { color: var(--mute); font-size: 14px; }
+.total .verdict { font-family: var(--font-display); font-size: 26px; font-weight: 600; line-height: 1.1; }
+.cat { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; }
+.cat .mini { width: 36px; height: 36px; background: radial-gradient(closest-side, var(--bg) 70%, transparent 71%), conic-gradient(var(--c) calc(var(--p) * 1%), var(--deep) 0); border-radius: 50%; }
+.cat .n { font-weight: 600; }
+.cat .l { font-size: 14px; }
+.cat .v { color: var(--mute); font-size: 14px; font-variant-numeric: tabular-nums; }
+.cta-box { border-top: 1px solid var(--rule); padding-top: 20px; display: grid; gap: 12px; }
+.btn { display: inline-flex; justify-content: center; gap: 8px; align-items: center; font-weight: 600; padding: 14px 20px; border-radius: 3px; background: var(--accent); color: #fff; text-decoration: none; }
+main { display: grid; gap: 48px; min-width: 0; }
+.hero { background: var(--ink); color: var(--on-ink); padding: clamp(24px, 4vw, 48px); border-radius: 4px; }
+.hero h1 { font-size: clamp(30px, 4vw, 52px); font-weight: 700; font-stretch: 85%; line-height: 1; }
+.hero p { color: rgba(251, 251, 250, 0.8); max-width: 64ch; margin: 14px 0 0; }
+section > h2 { font-size: clamp(26px, 3vw, 38px); font-weight: 700; font-stretch: 85%; line-height: 1.05; }
+section > .sub { color: var(--soft); margin: 8px 0 20px; max-width: 70ch; }
+.card { border-top: 1px solid var(--fg); padding: 24px 0 8px; display: grid; gap: 14px; }
+.card + .card { margin-top: 24px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--mute); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: 13px; letter-spacing: 0; }
+.imp-high { color: var(--bad); } .imp-medium { color: var(--mid); } .imp-low { color: var(--mute); }
+.card h3 { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.card p { margin: 0; color: var(--soft); max-width: 72ch; }
+.card .test { color: var(--fg); }
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+figure { margin: 0; }
+figure img { width: 100%; border: 1px solid var(--rule); border-radius: 4px; display: block; }
+figcaption { font-size: 12px; color: var(--mute); margin-top: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips .k { font-size: 12px; color: var(--mute); letter-spacing: 0.06em; text-transform: uppercase; }
+.chip { font-size: 14px; border: 1px solid var(--rule); border-radius: 999px; padding: 3px 12px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 760px) { .three { grid-template-columns: 1fr; } }
+.three h4 { margin: 0 0 6px; font-size: 15px; }
+.three p { font-size: 15px; }
+.list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.list li { padding: 16px 0; border-bottom: 1px solid var(--rule); display: grid; gap: 4px; }
+.list b { font-weight: 600; }
+.list span { color: var(--soft); font-size: 15px; }
+.refused li b::before { content: "Not recommended · "; color: var(--mute); font-weight: 500; }
+.foot { color: var(--mute); font-size: 13px; border-top: 1px solid var(--rule); padding-top: 16px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Upgrade <span>with</span> AI</div>
+  <div class="site" id="siteName"></div>
+</header>
+<div class="layout">
+  <aside class="scores" aria-label="Scores" id="scores"></aside>
+  <main id="main"></main>
+</div>
+
+<script type="module">
+// Module scripts run after the page is parsed, so the JSON data block below is ready.
+const REPORT = JSON.parse(document.getElementById("report-data").textContent);
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const label = (n) => n >= 95 ? "Excellent" : n >= 85 ? "Good" : n >= 50 ? "Needs improvement" : "Poor";
+const color = (n) => n >= 85 ? "var(--good)" : n >= 50 ? "var(--mid)" : "var(--bad)";
+const S = REPORT.scores;
+const total = Math.round((S.conversion + S.accessibility + S.search + S.agent) / 4);
+document.title = "Website Check: " + REPORT.site;
+$("#siteName").textContent = REPORT.site + " · checked " + REPORT.checkedOn;
+const cats = [["Conversion", S.conversion, 1], ["Accessibility", S.accessibility, 1], ["Search & AI search", S.search, 1],
+  ["Agent usability", S.agent, 1], ["Growth stack", S.growth, 0], ["Speed", S.speed, 0]];
+$("#scores").innerHTML =
+  `<div class="total"><div class="ring" style="--p:${total};--c:${color(total)}"><div><b>${total}</b><small>of 100</small></div></div>
+     <div><div class="lbl">Website score</div><div class="verdict">${label(total)}</div></div></div>` +
+  cats.map(([n, v, inScore]) => `<div class="cat"><span class="mini" style="--p:${v};--c:${color(v)}"></span>
+     <span><span class="n">${n}</span><br><span class="l" style="color:${color(v)}">${label(v)}</span>${inScore ? "" : '<span class="l" style="color:var(--mute)"> · not in score</span>'}</span>
+     <span class="v">${v} of 100</span></div>`).join("") +
+  `<div class="cta-box"><b>Want it fixed?</b><a class="btn" href="https://upgradewithai.co/apply?service=ai-visibility">Start with Upgrade with AI →</a></div>`;
+
+const chips = (arr) => arr && arr.length ? `<div class="chips"><span class="k">Sources</span>${arr.map((s) => `<span class="chip">${esc(s)}</span>`).join("")}</div>` : "";
+const shot = (src, cap) => src ? `<figure><img src="${esc(src)}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>` : "";
+let h = `<div class="hero"><h1>${REPORT.experiments.length} experiments for ${esc(REPORT.site)}</h1><p>${esc(REPORT.intro)}</p></div>`;
+h += `<section aria-labelledby="exp"><h2 id="exp">Experiments, ready to test</h2><p class="sub">Each one is a single change with a working prototype.</p>` +
+  REPORT.experiments.map((e, i) => `<article class="card"><div class="meta"><span class="num">${i + 1}</span>Experiment ${i + 1}</div>
+    <h3>${esc(e.title)}</h3><p>${esc(e.why)}</p>
+    ${(e.before || e.after) ? `<div class="split">${shot(e.before, "Your page today")}${shot(e.after, "Prototype")}</div>` : ""}
+    <div class="three"><div><h4>What changed</h4><p>${esc(e.changed)}</p></div><div><h4>What we assumed</h4><p>${esc(e.assumed)}</p></div><div><h4>What we'd test next</h4><p>${esc(e.next)}</p></div></div></article>`).join("") + `</section>`;
+h += `<section aria-labelledby="conv"><h2 id="conv">What's costing ${esc(REPORT.site)} conversions</h2><p class="sub">Where each problem is on your page, the test we'd run, and what research says about it.</p>` +
+  REPORT.findings.map((f, i) => `<article class="card"><div class="meta"><span class="num">${i + 1}</span><span class="imp-${esc(f.impact)}">● ${esc(f.impact)} impact</span></div>
+    <h3>${esc(f.title)}</h3><div class="split">${shot(f.shot, "On your page")}<div style="display:grid;gap:12px">
+    <p>Today: ${esc(f.today)}. ${esc(f.ifWe)}</p><p class="test"><b>Test:</b> ${esc(f.test)}</p>${chips(f.sources)}</div></div></article>`).join("") + `</section>`;
+h += `<section aria-labelledby="beyond"><h2 id="beyond">Beyond conversion</h2><p class="sub">Accessibility, search and AI search, how AI agents read the page, and speed.</p><ul class="list">` +
+  REPORT.beyond.map((b) => `<li><b>${esc(b.group)}: ${esc(b.title)}</b><span>${esc(b.detail)}</span>${chips(b.sources)}</li>`).join("") + `</ul></section>`;
+if (REPORT.notForYou.length) h += `<section aria-labelledby="nfy"><h2 id="nfy">Suggestions we left out, and why</h2><p class="sub">Common advice that conflicts with how you run your business.</p><ul class="list refused">` +
+  REPORT.notForYou.map((n) => `<li><b>${esc(n.title)}</b><span>${esc(n.reason)}</span></li>`).join("") + `</ul></section>`;
+if (REPORT.competitors.length) h += `<section aria-labelledby="comp"><h2 id="comp">We compared you with ${REPORT.competitors.length} competitors</h2><p class="sub">Their homepages, read on ${esc(REPORT.checkedOn)}.</p><ul class="list">` +
+  REPORT.competitors.map((c) => `<li><b>${esc(c.name)}</b><span>${esc(c.note)}</span></li>`).join("") + `</ul></section>`;
+h += `<p class="foot">Checked ${esc(REPORT.checkedOn)}. Scores reflect the page on that date. ${esc(REPORT.next)}</p>`;
+$("#main").innerHTML = h;
+</script>
+
+<!-- FILL THIS: the report data. Write it with json.dumps(...).replace("<", "\\u003c") so text copied from a client page can never close this block. -->
+<script type="application/json" id="report-data">
+{
+  "site": "example.com",
+  "checkedOn": "2026-11-15",
+  "intro": "Built on your live page. Each experiment is ready to run as an A/B test on your real traffic.",
+  "scores": {
+    "conversion": 58,
+    "accessibility": 97,
+    "search": 91,
+    "agent": 54,
+    "growth": 0,
+    "speed": 99
+  },
+  "experiments": [
+    {
+      "title": "Adds an hours-back calculator under the hero",
+      "why": "Turns the problem into the visitor's own number.",
+      "changed": "…",
+      "assumed": "…",
+      "next": "…",
+      "before": "",
+      "after": ""
+    }
+  ],
+  "findings": [
+    {
+      "title": "Replace the headline with a clear offer naming the buyer and the result",
+      "impact": "high",
+      "today": "\"I KNOW YOU'RE THE BOTTLENECK.\"",
+      "ifWe": "If we replace the headline with a line stating who it serves and what it does, more visitors will click the primary action because they see at once whether it's for them.",
+      "test": "Change the H1 to …",
+      "sources": [
+        "Nielsen Norman Group"
+      ],
+      "shot": ""
+    }
+  ],
+  "beyond": [
+    {
+      "group": "Accessibility",
+      "title": "1 element fails a serious accessibility check",
+      "detail": "…",
+      "sources": [
+        "W3C (WCAG 2.2)"
+      ]
+    }
+  ],
+  "notForYou": [
+    {
+      "title": "Show prices on the homepage",
+      "reason": "You don't publish prices; the FAQ explains how pricing works instead."
+    }
+  ],
+  "competitors": [
+    {
+      "name": "Competitor",
+      "url": "https://",
+      "note": "What we took from it."
+    }
+  ],
+  "next": "Want these built for you? Reply to this email or apply at upgradewithai.co/apply?service=ai-visibility"
+}
+</script>
+</body>
+</html>
