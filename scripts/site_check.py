@@ -16,9 +16,11 @@ Standard library only. No API keys, no paid calls.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import re
+import socket
 import ssl
 import sys
 import time
@@ -66,14 +68,59 @@ def _ssl_context() -> ssl.SSLContext:
 SSL_CTX = _ssl_context()
 
 
+# Hosts the operator named on the command line. A local build
+# (http://localhost:PORT/) is a supported target, so a private address is
+# allowed only when the operator asked for that host. A site being audited can
+# never send the script to one by redirecting.
+LOCAL_OK: set[str] = set()
+
+
+def _public_host(host: str | None) -> bool:
+    """True when every address the host resolves to is a public one."""
+    if not host:
+        return False
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+                or ip.is_multicast or ip.is_unspecified):
+            return False
+    return True
+
+
+def _allowed(url: str) -> bool:
+    parts = urllib.parse.urlparse(url)
+    if parts.scheme not in ("http", "https"):
+        return False
+    host = (parts.hostname or "").lower()
+    return host in LOCAL_OK or _public_host(host)
+
+
+class _GuardedRedirects(urllib.request.HTTPRedirectHandler):
+    """Check every redirect hop, not just the first URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _allowed(newurl):
+            raise urllib.error.URLError("Refused: redirect to a non-public address.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_GuardedRedirects, urllib.request.HTTPSHandler(context=SSL_CTX))
+
+
 def fetch(url: str, accept: str | None = None, timeout: int = 20):
     """Return (status, final_url, headers, text, seconds). Never raises on HTTP errors."""
     if urllib.parse.urlparse(url).scheme not in ("http", "https"):
         return 0, url, {}, "Refused: only http and https URLs are fetched.", 0.0
+    if not _allowed(url):
+        return 0, url, {}, "Refused: the address is not a public one.", 0.0
     req = urllib.request.Request(url, headers={"User-Agent": UA, **({"Accept": accept} if accept else {})})
     t0 = time.time()
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as r:
+        with _OPENER.open(req, timeout=timeout) as r:
             body = r.read(3_000_000)
             charset = r.headers.get_content_charset() or "utf-8"
             return r.status, r.geturl(), dict(r.headers), body.decode(charset, "replace"), time.time() - t0
@@ -254,6 +301,9 @@ def label(n: int) -> str:
 def run(url: str) -> dict:
     if not re.match(r"^https?://", url):
         url = "https://" + url
+    target = (urllib.parse.urlparse(url).hostname or "").lower()
+    if target and not _public_host(target):
+        LOCAL_OK.add(target)  # the operator asked for a local or private build
     status, final, headers, html, secs = fetch(url)
     if status != 200 or not html:
         return {"url": url, "error": f"Could not load the page (status {status}). {html[:200]}"}
