@@ -75,20 +75,27 @@ SSL_CTX = _ssl_context()
 LOCAL_OK: set[str] = set()
 
 
-def _public_host(host: str | None) -> bool:
-    """True when every address the host resolves to is a public one."""
+def _resolve(host: str | None) -> list:
+    """Every address the host resolves to. Empty when the lookup fails."""
     if not host:
-        return False
+        return []
     try:
         infos = socket.getaddrinfo(host, None)
     except OSError:
-        return False
+        return []
+    out = []
     for info in infos:
         ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                or ip.is_multicast or ip.is_unspecified):
-            return False
-    return True
+        # An IPv6 address can carry an IPv4 one inside it; judge the inner address.
+        inner = getattr(ip, "ipv4_mapped", None) or getattr(ip, "sixtofour", None)
+        out.append(inner or ip)
+    return out
+
+
+def _public_host(host: str | None) -> bool:
+    """True when the host resolves and every address is globally routable."""
+    ips = _resolve(host)
+    return bool(ips) and all(ip.is_global for ip in ips)
 
 
 def _allowed(url: str) -> bool:
@@ -302,8 +309,10 @@ def run(url: str) -> dict:
     if not re.match(r"^https?://", url):
         url = "https://" + url
     target = (urllib.parse.urlparse(url).hostname or "").lower()
-    if target and not _public_host(target):
+    ips = _resolve(target)
+    if ips and not all(ip.is_global for ip in ips):
         LOCAL_OK.add(target)  # the operator asked for a local or private build
+    # A host that does not resolve is not treated as local; fetch() refuses it.
     status, final, headers, html, secs = fetch(url)
     if status != 200 or not html:
         return {"url": url, "error": f"Could not load the page (status {status}). {html[:200]}"}
